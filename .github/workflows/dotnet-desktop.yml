@@ -1,4 +1,3 @@
-# Tên file lấy từ file mẫu
 name: .NET Core Desktop
 
 on:
@@ -9,14 +8,11 @@ on:
 
 jobs:
   build:
-    # Lấy chiến lược build "Debug" và "Release" từ file mẫu
     strategy:
       matrix:
         configuration: [Debug, Release]
-
     runs-on: windows-latest
 
-    # Lấy "env" từ file hiện tại của bạn (CoffeeManagement)
     env:
       Solution_Name: CoffeeManagement.sln
       Test_Project_Path: CoffeeManagement.Tests\CoffeeManagement.Tests.csproj
@@ -29,44 +25,37 @@ jobs:
       with:
         fetch-depth: 0
 
-    # Cài đặt .NET (từ file mẫu)
     - name: Install .NET Core
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 8.0.x
 
-    # Cài đặt MSBuild (từ file mẫu)
     - name: Setup MSBuild.exe
       uses: microsoft/setup-msbuild@v2
 
-    # Restore (Lấy logic từ file hiện tại của bạn)
     - name: Restore the application
       run: msbuild $env:Solution_Name /t:Restore /p:Configuration=$env:Configuration
       env:
         Configuration: ${{ matrix.configuration }}
 
-    # *** THÊM BƯỚC BUILD (Thiếu trong file mẫu, nhưng có trong file của bạn) ***
-    # Việc build riêng biệt giúp phát hiện lỗi sớm hơn
     - name: Build solution
       run: msbuild $env:Solution_Name /p:Configuration=$env:Configuration
       env:
         Configuration: ${{ matrix.configuration }}
 
-    # Chạy Unit Test (Lấy logic từ file hiện tại của bạn, vì nó chỉ định rõ project)
     - name: Execute unit tests
       run: dotnet test $env:Test_Project_Path --configuration $env:Configuration --no-build
       env:
         Configuration: ${{ matrix.configuration }}
 
-    # Decode certificate (Lấy từ file hiện tại của bạn, đã sửa lỗi cú pháp "if")
     - name: Decode the pfx
-      if: ${{ secrets.Base64_Encoded_Pfx != '' }}
+      # Sửa cú pháp IF:
+      if: ${{ secrets.Base64_Encoded_Pfx }}
       run: |
         $pfx_cert_byte = [System.Convert]::FromBase64String("${{ secrets.Base64_Encoded_Pfx }}")
         $certificatePath = Join-Path -Path $env:Wap_Project_Directory -ChildPath GitHubActionsWorkflow.pfx
         [IO.File]::WriteAllBytes("$certificatePath", $pfx_cert_byte)
 
-    # Đóng gói (Lấy từ file mẫu, vì nó chi tiết hơn)
     - name: Create the app package
       run: msbuild $env:Wap_Project_Path /p:Configuration=$env:Configuration /p:UapAppxPackageBuildMode=$env:Appx_Package_Build_Mode /p:AppxBundle=$env:Appx_Bundle /p:PackageCertificateKeyFile=GitHubActionsWorkflow.pfx /p:PackageCertificatePassword=${{ secrets.Pfx_Key }}
       env:
@@ -75,12 +64,11 @@ jobs:
         Appx_Package_Build_Mode: StoreUpload
         Configuration: ${{ matrix.configuration }}
 
-    # *** THÊM BƯỚC XÓA PFX (Từ file mẫu - Tốt cho bảo mật) ***
     - name: Remove the pfx
-      if: ${{ secrets.Base64_Encoded_Pfx != '' }}
+      # Sửa cú pháp IF:
+      if: ${{ secrets.Base64_Encoded_Pfx }}
       run: Remove-Item -path $env:Wap_Project_Directory\GitHubActionsWorkflow.pfx
 
-    # Tải lên Artifact (Lấy từ file mẫu)
     - name: Upload build artifacts
       uses: actions/upload-artifact@v4
       with:
